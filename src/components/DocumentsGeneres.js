@@ -142,11 +142,13 @@ async function genererEtSauvegarder(dossier, docConfig, utilisateurs) {
   // (étape "Demande de documents"). Les 13 documents standards ont chacun leur propre case
   // (DOC_<n>_OK/NDISP/NA, n = position dans DOCUMENTS_REQUIS) ; tout document ajouté au-delà
   // de la liste standard vient s'ajouter en ligne(s) supplémentaire(s) via la boucle docsPerso.
+  // Le modèle n'a pas de colonne « partiel » : un document partiellement reçu porte « Partiel »
+  // dans la colonne OK.
   const documentsRecus = dossier.documentsRecus || {};
   DOCUMENTS_REQUIS.forEach((d, idx) => {
     const n = idx + 1;
     const statut = documentsRecus[d.id];
-    donnees[`DOC_${n}_OK`] = statut === 'ok' ? '✓' : '';
+    donnees[`DOC_${n}_OK`] = statut === 'ok' ? '✓' : statut === 'partiel' ? 'Partiel' : '';
     donnees[`DOC_${n}_NDISP`] = statut === 'non_disponible' ? '✓' : '';
     donnees[`DOC_${n}_NA`] = statut === 'non_applicable' ? '✓' : '';
   });
@@ -155,7 +157,7 @@ async function genererEtSauvegarder(dossier, docConfig, utilisateurs) {
     return {
       numero: DOCUMENTS_REQUIS.length + idx + 1,
       nom: d.nom,
-      ok: statut === 'ok' ? '✓' : '',
+      ok: statut === 'ok' ? '✓' : statut === 'partiel' ? 'Partiel' : '',
       ndisp: statut === 'non_disponible' ? '✓' : '',
       na: statut === 'non_applicable' ? '✓' : '',
     };

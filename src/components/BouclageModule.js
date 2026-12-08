@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle, XCircle, MinusCircle, Circle, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { POINTS_BOUCLAGE } from '../utils/pdcData';
+import DocumentsManager from './DocumentsManager';
 
 const STATUTS_BOUCLAGE = {
   ok: { label: 'OK', couleur: '#10b981', bg: '#f0fdf4', icone: CheckCircle },
@@ -94,6 +95,12 @@ export default function BouclageModule({ dossier, peutFaire }) {
           <strong>✓ Tous les points sont OK</strong> — Le dossier est prêt pour l'émission du visa.
         </div>
       )}
+
+      {/* Pièces du bouclage (checklist signée, corrections, échanges…), rangées dans le
+          sous-dossier « bouclage » du dossier ; visibles aussi dans FIDEA. */}
+      <div style={{ marginTop: 16 }}>
+        <DocumentsManager dossier={dossier} contexte="bouclage" titre="Pièces du bouclage" />
+      </div>
     </div>
   );
 }

@@ -33,7 +33,10 @@ export default function DiligencesModule({ dossier }) {
   const cyclesAssignations = dossier.cyclesAssignations || {};
   const cyclesReponses = dossier.cyclesReponses || {};
   const documentsRecus = dossier.documentsRecus || {};
-  const docsDisponibles = DOCUMENTS_REQUIS.filter(d => documentsRecus[d.id] === 'ok');
+  // Un document partiellement reçu peut déjà servir de source (signalé comme partiel).
+  const docsDisponibles = DOCUMENTS_REQUIS
+    .filter(d => ['ok', 'partiel'].includes(documentsRecus[d.id]))
+    .map(d => documentsRecus[d.id] === 'partiel' ? { ...d, nom: `${d.nom} (partiel)` } : d);
 
   const progressionCycle = (cycleId) => {
     const cycle = CYCLES_DILIGENCES.find(c => c.id === cycleId);

@@ -13,6 +13,9 @@ const {
 } = require('../utils/dossierWriteRules');
 const { DOCUMENTS_REQUIS, CYCLES_DILIGENCES } = require('../../src/utils/diligencesData');
 
+// Statuts d'un document de la demande (DemandeDocuments.js).
+const STATUTS_DOCUMENT = ['ok', 'partiel', 'non_disponible', 'non_applicable'];
+
 const router = express.Router();
 
 // Ordre réel des étapes du workflow (mêmes clés que ETAPES_ROLE_MIN, dans le même ordre que
@@ -47,6 +50,7 @@ function parseDossier(row) {
     cyclesAssignations: safeJSON(row.cycles_assignations_json, {}),
     cyclesReponses: safeJSON(row.cycles_reponses_json, {}),
     documentsRecus: safeJSON(row.documents_recus_json, {}),
+    documentsNotes: safeJSON(row.documents_notes_json, {}),
     historique: safeJSON(row.historique_json, []),
     documentsGeneres: safeJSON(row.documents_generes_json, {}),
     documentsRequisPersonnalises: safeJSON(row.documents_requis_perso_json, []),
@@ -409,22 +413,33 @@ router.patch('/:id/documents-recus/:docId', authentifier, (req, res) => {
     const dossier = dossierAccessible(req.params.id, req.userId, req.userRole);
     if (!dossier) return res.status(404).json({ erreur: 'Dossier non trouvé' });
 
-    const { statut } = req.body;
-    if (!statut) return res.status(400).json({ erreur: 'statut requis' });
+    // statut null = revenu à « Non reçu » (fin du cycle des statuts) ; note = ce qui
+    // manque encore pour un document partiellement reçu, gardée tant qu'il l'est.
+    const { statut, note } = req.body;
+    if (statut !== null && !STATUTS_DOCUMENT.includes(statut)) {
+      return res.status(400).json({ erreur: 'statut invalide' });
+    }
+    const docId = req.params.docId;
+    const avant = safeJSON(dossier.documents_recus_json, {})[docId];
 
-    const documentsRecus = { ...safeJSON(dossier.documents_recus_json, {}), [req.params.docId]: statut };
+    const documentsRecus = { ...safeJSON(dossier.documents_recus_json, {}) };
+    if (statut) documentsRecus[docId] = statut; else delete documentsRecus[docId];
+    const documentsNotes = { ...safeJSON(dossier.documents_notes_json, {}) };
+    if (statut === 'partiel' && typeof note === 'string') documentsNotes[docId] = note.slice(0, 500);
+    if (statut !== 'partiel') delete documentsNotes[docId];
 
     let historiqueMaj = safeJSON(dossier.historique_json, []);
-    if (statut === 'ok') {
+    if (statut !== avant && (statut === 'ok' || statut === 'partiel')) {
       const personnalises = safeJSON(dossier.documents_requis_perso_json, []);
-      const docNom = DOCUMENTS_REQUIS.find(doc => doc.id === req.params.docId)?.nom
-        || personnalises.find(doc => doc.id === req.params.docId)?.nom
-        || req.params.docId;
-      historiqueMaj = appendHistorique(historiqueMaj, `Document reçu : "${docNom}"`, req.userId);
+      const docNom = DOCUMENTS_REQUIS.find(doc => doc.id === docId)?.nom
+        || personnalises.find(doc => doc.id === docId)?.nom
+        || docId;
+      historiqueMaj = appendHistorique(historiqueMaj,
+        `${statut === 'ok' ? 'Document reçu' : 'Document partiellement reçu'} : "${docNom}"`, req.userId);
     }
 
-    run('UPDATE dossiers SET documents_recus_json=?, historique_json=? WHERE id=?',
-      [JSON.stringify(documentsRecus), JSON.stringify(historiqueMaj), req.params.id]);
+    run('UPDATE dossiers SET documents_recus_json=?, documents_notes_json=?, historique_json=? WHERE id=?',
+      [JSON.stringify(documentsRecus), JSON.stringify(documentsNotes), JSON.stringify(historiqueMaj), req.params.id]);
     renvoyerDossierMaj(req, res);
   } catch (err) {
     console.error(err);
@@ -465,12 +480,15 @@ router.delete('/:id/documents-personnalises/:docId', authentifier, (req, res) =>
     const documentsRequisPersonnalises = personnalises.filter(d => d.id !== req.params.docId);
     const documentsRecus = { ...safeJSON(dossier.documents_recus_json, {}) };
     delete documentsRecus[req.params.docId];
+    const documentsNotes = { ...safeJSON(dossier.documents_notes_json, {}) };
+    delete documentsNotes[req.params.docId];
 
     let historiqueMaj = safeJSON(dossier.historique_json, []);
     if (doc) historiqueMaj = appendHistorique(historiqueMaj, `Document retiré de la liste : "${doc.nom}"`, req.userId);
 
-    run('UPDATE dossiers SET documents_requis_perso_json=?, documents_recus_json=?, historique_json=? WHERE id=?',
-      [JSON.stringify(documentsRequisPersonnalises), JSON.stringify(documentsRecus), JSON.stringify(historiqueMaj), req.params.id]);
+    run('UPDATE dossiers SET documents_requis_perso_json=?, documents_recus_json=?, documents_notes_json=?, historique_json=? WHERE id=?',
+      [JSON.stringify(documentsRequisPersonnalises), JSON.stringify(documentsRecus), JSON.stringify(documentsNotes),
+        JSON.stringify(historiqueMaj), req.params.id]);
     renvoyerDossierMaj(req, res);
   } catch (err) {
     console.error(err);

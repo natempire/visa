@@ -39,6 +39,8 @@ function migrateSchema() {
     ['documents_requis_perso_json', "TEXT NOT NULL DEFAULT '[]'"],
     ['note_pdc', "TEXT NOT NULL DEFAULT ''"],
     ['note_pdc_verrouillee', "INTEGER NOT NULL DEFAULT 0"],
+    // Ce qui manque encore pour un document partiellement reçu (demande de documents).
+    ['documents_notes_json', "TEXT NOT NULL DEFAULT '{}'"],
   ];
   let changed = false;
   additions.forEach(([name, def]) => {

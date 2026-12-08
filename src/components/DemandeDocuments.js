@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { CheckCircle, XCircle, MinusCircle, Circle, Plus, X } from 'lucide-react';
+import { CheckCircle, XCircle, MinusCircle, Circle, CircleDashed, Plus, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DOCUMENTS_REQUIS } from '../utils/diligencesData';
 
 const STATUTS_DOC = {
   ok: { label: 'Reçu', couleur: '#10b981', bg: '#f0fdf4', icone: CheckCircle },
+  partiel: { label: 'Partiellement reçu', couleur: '#d97706', bg: '#fffbeb', icone: CircleDashed },
   non_disponible: { label: 'Non disponible', couleur: '#ef4444', bg: '#fff1f2', icone: XCircle },
   non_applicable: { label: 'N/A', couleur: '#94a3b8', bg: '#f1f5f9', icone: MinusCircle },
 };
@@ -13,6 +14,7 @@ export default function DemandeDocuments({ dossier, peutFaire }) {
   const { mettreAJourDocument, ajouterDocumentPersonnalise, retirerDocumentPersonnalise } = useApp();
   const [nouveauDoc, setNouveauDoc] = useState('');
   const documentsRecus = dossier.documentsRecus || {};
+  const documentsNotes = dossier.documentsNotes || {};
   const documentsPersonnalises = dossier.documentsRequisPersonnalises || [];
   const documentsListe = [...DOCUMENTS_REQUIS, ...documentsPersonnalises];
 
@@ -29,7 +31,7 @@ export default function DemandeDocuments({ dossier, peutFaire }) {
   const cycler = (docId) => {
     if (!peutFaire) return;
     const current = documentsRecus[docId];
-    const ordre = [undefined, 'ok', 'non_disponible', 'non_applicable'];
+    const ordre = [undefined, 'ok', 'partiel', 'non_disponible', 'non_applicable'];
     const idx = ordre.indexOf(current);
     const next = ordre[(idx + 1) % ordre.length];
     mettreAJourDocument(dossier.id, docId, next);
@@ -73,7 +75,8 @@ export default function DemandeDocuments({ dossier, peutFaire }) {
       {/* Légende */}
       {peutFaire && (
         <div style={{ fontSize: 11.5, color: '#94a3b8', marginBottom: 12, fontStyle: 'italic' }}>
-          Cliquez sur un document pour changer son statut : Non reçu → Reçu → Non disponible → N/A
+          Cliquez sur un document pour changer son statut : Non reçu → Reçu → Partiellement reçu → Non disponible → N/A.
+          Pour un document partiellement reçu, notez ce qui manque.
         </div>
       )}
 
@@ -89,7 +92,6 @@ export default function DemandeDocuments({ dossier, peutFaire }) {
             <div
               key={doc.id}
               style={{
-                display: 'flex', alignItems: 'center', gap: 12,
                 padding: '10px 14px',
                 borderRadius: 8,
                 border: `1.5px solid ${s ? s.couleur + '40' : 'var(--gray-200)'}`,
@@ -97,6 +99,7 @@ export default function DemandeDocuments({ dossier, peutFaire }) {
                 transition: 'all 0.15s',
               }}
             >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div
                 onClick={() => cycler(doc.id)}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, cursor: peutFaire ? 'pointer' : 'default' }}
@@ -129,6 +132,14 @@ export default function DemandeDocuments({ dossier, peutFaire }) {
                 </button>
               )}
             </div>
+            {statut === 'partiel' && (
+              <NoteManquant
+                valeur={documentsNotes[doc.id] || ''}
+                peutFaire={peutFaire}
+                onEnregistrer={(note) => mettreAJourDocument(dossier.id, doc.id, 'partiel', note)}
+              />
+            )}
+            </div>
           );
         })}
       </div>
@@ -148,5 +159,29 @@ export default function DemandeDocuments({ dossier, peutFaire }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Ce qui manque encore pour un document partiellement reçu : enregistré en quittant le champ
+// (pas à chaque frappe), pour ne pas multiplier les sauvegardes et les entrées d'historique.
+function NoteManquant({ valeur, peutFaire, onEnregistrer }) {
+  const [texte, setTexte] = useState(valeur);
+  React.useEffect(() => setTexte(valeur), [valeur]);
+  if (!peutFaire) {
+    return valeur ? (
+      <div style={{ fontSize: 11.5, color: '#92400e', marginTop: 6, marginLeft: 34 }}>Manque : {valeur}</div>
+    ) : null;
+  }
+  return (
+    <input
+      className="form-control"
+      style={{ fontSize: 12, padding: '5px 9px', marginTop: 6, marginLeft: 34, width: 'calc(100% - 34px)' }}
+      placeholder="Ce qui manque encore (ex. relevés de novembre et décembre, balance N-1)…"
+      value={texte}
+      maxLength={500}
+      onChange={e => setTexte(e.target.value)}
+      onBlur={() => { if (texte !== valeur) onEnregistrer(texte); }}
+      onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+    />
   );
 }

@@ -67,8 +67,9 @@ export const api = {
     request('DELETE', `/api/dossiers/${dossierId}/cycles/${cycleId}/signature`),
   appliquerPropositionsIA: (dossierId, propositions, historique) =>
     request('PATCH', `/api/dossiers/${dossierId}/cycles/propositions`, { propositions, historique }),
-  mettreAJourDocumentRecu: (dossierId, docId, statut) =>
-    request('PATCH', `/api/dossiers/${dossierId}/documents-recus/${docId}`, { statut }),
+  // statut null = « Non reçu » ; note = ce qui manque (document partiellement reçu)
+  mettreAJourDocumentRecu: (dossierId, docId, statut, note) =>
+    request('PATCH', `/api/dossiers/${dossierId}/documents-recus/${docId}`, { statut: statut || null, note }),
   ajouterDocumentPersonnaliseServeur: (dossierId, nom) =>
     request('POST', `/api/dossiers/${dossierId}/documents-personnalises`, { nom }),
   retirerDocumentPersonnaliseServeur: (dossierId, docId) =>

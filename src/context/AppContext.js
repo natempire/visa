@@ -242,20 +242,28 @@ export function AppProvider({ children }) {
     return sauvegarde;
   }, []);
 
-  const mettreAJourDocument = useCallback((dossierId, docId, statut) => {
+  // statut : 'ok' | 'partiel' | 'non_disponible' | 'non_applicable' | undefined (non reçu).
+  // note : ce qui manque encore, pour un document partiellement reçu.
+  const mettreAJourDocument = useCallback((dossierId, docId, statut, note) => {
     setDossiers(prev => prev.map(d => {
       if (d.id !== dossierId) return d;
-      const documentsRecus = { ...(d.documentsRecus || {}), [docId]: statut };
-      let dossierMaj = { ...d, documentsRecus };
-      if (statut === 'ok') {
+      const avant = (d.documentsRecus || {})[docId];
+      const documentsRecus = { ...(d.documentsRecus || {}) };
+      if (statut) documentsRecus[docId] = statut; else delete documentsRecus[docId];
+      const documentsNotes = { ...(d.documentsNotes || {}) };
+      if (statut === 'partiel' && typeof note === 'string') documentsNotes[docId] = note;
+      if (statut !== 'partiel') delete documentsNotes[docId];
+      let dossierMaj = { ...d, documentsRecus, documentsNotes };
+      if (statut !== avant && (statut === 'ok' || statut === 'partiel')) {
         const docNom = DOCUMENTS_REQUIS.find(doc => doc.id === docId)?.nom
           || (d.documentsRequisPersonnalises || []).find(doc => doc.id === docId)?.nom
           || docId;
-        dossierMaj = appendHistorique(dossierMaj, `Document reçu : "${docNom}"`);
+        dossierMaj = appendHistorique(dossierMaj,
+          `${statut === 'ok' ? 'Document reçu' : 'Document partiellement reçu'} : "${docNom}"`);
       }
       return dossierMaj;
     }));
-    api.mettreAJourDocumentRecu(dossierId, docId, statut)
+    api.mettreAJourDocumentRecu(dossierId, docId, statut, note)
       .then(updated => reconcilierDossier(dossierId, updated))
       .catch(signalerErreurSauvegarde);
   }, [utilisateurConnecte]);
