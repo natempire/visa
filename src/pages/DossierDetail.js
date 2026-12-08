@@ -10,6 +10,7 @@ import DemandeDocuments from '../components/DemandeDocuments';
 import NotePDC from '../components/NotePDC';
 import DocumentsEntite from '../components/DocumentsEntite';
 import DocumentsGeneres from '../components/DocumentsGeneres';
+import DocumentsManager from '../components/DocumentsManager';
 import DiligencesModule from '../components/DiligencesModule';
 import PriseDeConnaissance from '../components/PriseDeConnaissance';
 import BouclageModule from '../components/BouclageModule';
@@ -319,6 +320,11 @@ function EtapeGenerique({ etape, dossier, statut, peutFaire, onUpdate, utilisate
       {etape.cle === 'attestation' && peutFaire && (
         <div style={{ padding: 12, background: '#e8f0fa', borderRadius: 8, marginBottom: 12, fontSize: 12.5, color: 'var(--navy)' }}>
           Utilisez les boutons "Documents Word" dans la colonne de droite pour générer l'attestation ou le refus de délivrance.
+        </div>
+      )}
+      {etape.cle === 'attestation' && (
+        <div style={{ marginBottom: 12 }}>
+          <DocumentsManager dossier={dossier} contexte="attestation" titre="Pièces de l'attestation (attestation signée, refus, courriers…)" />
         </div>
       )}
       {(etapeData.commentaires || []).length > 0 && (

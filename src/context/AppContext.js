@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { api } from '../utils/api';
 import { CYCLES_DILIGENCES, DOCUMENTS_REQUIS } from '../utils/diligencesData';
 
@@ -34,12 +34,24 @@ const STATUTS = {
 };
 
 export function AppProvider({ children }) {
-  const [utilisateurConnecte, setUtilisateurConnecte] = useState(() => {
+  const [compteConnecte, setUtilisateurConnecte] = useState(() => {
     const saved = localStorage.getItem('fidea_user');
     return saved ? JSON.parse(saved) : null;
   });
   const [dossiers, setDossiers] = useState([]);
   const [utilisateurs, setUtilisateurs] = useState([]);
+
+  // `role` sert aux contrôles d'accès : un collaborateur senior qui a les droits
+  // d'expert-comptable agit comme un expert sur les dossiers. `roleCompte` est le rôle de sa
+  // fiche (affichage, gestion des comptes). Les droits sont relus dans la liste des
+  // utilisateurs à chaque chargement, sans attendre une reconnexion.
+  const utilisateurConnecte = useMemo(() => {
+    if (!compteConnecte) return null;
+    const frais = utilisateurs.find(u => Number(u.id) === Number(compteConnecte.id)) || compteConnecte;
+    const roleCompte = frais.role;
+    const droitsExpert = roleCompte === 'senior' && !!frais.droitsExpert;
+    return { ...compteConnecte, roleCompte, droitsExpert, role: droitsExpert ? 'expert' : roleCompte };
+  }, [compteConnecte, utilisateurs]);
   const [chargement, setChargement] = useState(false);
   const [erreurConnexion, setErreurConnexion] = useState(false);
   const [sauvegarde, setSauvegarde] = useState(false);
@@ -60,10 +72,10 @@ export function AppProvider({ children }) {
 
   // Load initial data when user is connected
   useEffect(() => {
-    if (utilisateurConnecte) {
+    if (compteConnecte) {
       chargerDonnees();
     }
-  }, [utilisateurConnecte]);
+  }, [compteConnecte]);
 
   const chargerDonnees = async () => {
     try {

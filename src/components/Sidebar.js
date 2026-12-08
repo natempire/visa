@@ -9,7 +9,7 @@ export default function Sidebar({ page, setPage, ouvert, onFermer }) {
   const navItems = [
     { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
     { id: 'dossiers', label: 'Dossiers VISA', icon: FolderOpen },
-    ...(ROLES_NIVEAU[utilisateurConnecte?.role] >= ROLES_NIVEAU.expert ? [{ id: 'utilisateurs', label: 'Utilisateurs', icon: Users }] : []),
+    ...(ROLES_NIVEAU[utilisateurConnecte?.roleCompte] >= ROLES_NIVEAU.expert ? [{ id: 'utilisateurs', label: 'Utilisateurs', icon: Users }] : []),
   ];
 
   return (
@@ -52,7 +52,7 @@ export default function Sidebar({ page, setPage, ouvert, onFermer }) {
           </div>
           <div className="user-card-info">
             <strong>{utilisateurConnecte?.nom}</strong>
-            <span>{ROLES[utilisateurConnecte?.role]?.label}</span>
+            <span>{ROLES[utilisateurConnecte?.roleCompte]?.label}{utilisateurConnecte?.droitsExpert ? ' · droits expert' : ''}</span>
           </div>
           <button className="btn-logout" onClick={deconnexion} title="Déconnexion">
             <LogOut size={15} />

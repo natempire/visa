@@ -3,11 +3,22 @@ const bcrypt = require('bcryptjs');
 const { query, queryOne, run } = require('../db');
 const { authentifier, formatUser } = require('./auth');
 const { ROLES_NIVEAU } = require('../roles');
-const { requireRole } = require('../utils/requireRole');
 
 const router = express.Router();
 
 const ROLES_VALIDES = Object.keys(ROLES_NIVEAU);
+
+// Gérer les comptes reste réservé au vrai rôle expert/admin : les droits d'expert accordés à
+// un collaborateur senior (droits_expert) portent sur les dossiers, pas sur les comptes.
+function gestionDesComptes(req, res, next) {
+  if (ROLES_NIVEAU[req.userRoleCompte] < ROLES_NIVEAU.expert) {
+    return res.status(403).json({ erreur: "Accès réservé à l'expert-comptable" });
+  }
+  next();
+}
+
+// Les droits d'expert ne valent que pour un collaborateur senior.
+const droitsExpertEnBase = (role, droitsExpert) => (role === 'senior' && droitsExpert === true ? 1 : 0);
 
 function calculerInitiales(nom) {
   return nom.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
@@ -28,9 +39,9 @@ router.get('/', authentifier, (req, res) => {
 });
 
 // POST /api/utilisateurs — créer un utilisateur (expert/admin seulement)
-router.post('/', authentifier, requireRole('expert'), async (req, res) => {
+router.post('/', authentifier, gestionDesComptes, async (req, res) => {
   try {
-    const { nom, email, motDePasse, role } = req.body;
+    const { nom, email, motDePasse, role, droitsExpert } = req.body;
 
     if (!nom || !email || !motDePasse || !role) {
       return res.status(400).json({ erreur: 'Tous les champs sont requis' });
@@ -56,8 +67,8 @@ router.post('/', authentifier, requireRole('expert'), async (req, res) => {
     const initiales = calculerInitiales(nom);
 
     run(
-      'INSERT INTO utilisateurs (nom, email, mot_de_passe, role, initiales) VALUES (?, ?, ?, ?, ?)',
-      [nom.trim(), email.toLowerCase().trim(), hash, role, initiales]
+      'INSERT INTO utilisateurs (nom, email, mot_de_passe, role, initiales, droits_expert) VALUES (?, ?, ?, ?, ?, ?)',
+      [nom.trim(), email.toLowerCase().trim(), hash, role, initiales, droitsExpertEnBase(role, droitsExpert)]
     );
 
     const nouveau = queryOne('SELECT * FROM utilisateurs WHERE email = ?', [email.toLowerCase().trim()]);
@@ -71,9 +82,9 @@ router.post('/', authentifier, requireRole('expert'), async (req, res) => {
 });
 
 // PUT /api/utilisateurs/:id — modifier un utilisateur (expert/admin seulement)
-router.put('/:id', authentifier, requireRole('expert'), async (req, res) => {
+router.put('/:id', authentifier, gestionDesComptes, async (req, res) => {
   try {
-    const { nom, email, role, motDePasse } = req.body;
+    const { nom, email, role, motDePasse, droitsExpert } = req.body;
     const userId = parseInt(req.params.id);
 
     const user = queryOne('SELECT * FROM utilisateurs WHERE id = ?', [userId]);
@@ -97,15 +108,17 @@ router.put('/:id', authentifier, requireRole('expert'), async (req, res) => {
     const nouvelEmail = email ? email.toLowerCase().trim() : user.email;
     const nouveauRole = role || user.role;
     const nouvellesInitiales = calculerInitiales(nouveauNom);
+    const nouveauxDroits = droitsExpertEnBase(nouveauRole,
+      droitsExpert === undefined ? Number(user.droits_expert) === 1 : droitsExpert);
 
     if (motDePasse) {
       if (motDePasse.length < 6) return res.status(400).json({ erreur: 'Mot de passe trop court' });
       const hash = await bcrypt.hash(motDePasse, 10);
-      run('UPDATE utilisateurs SET nom=?, email=?, role=?, initiales=?, mot_de_passe=? WHERE id=?',
-        [nouveauNom, nouvelEmail, nouveauRole, nouvellesInitiales, hash, userId]);
+      run('UPDATE utilisateurs SET nom=?, email=?, role=?, initiales=?, droits_expert=?, mot_de_passe=? WHERE id=?',
+        [nouveauNom, nouvelEmail, nouveauRole, nouvellesInitiales, nouveauxDroits, hash, userId]);
     } else {
-      run('UPDATE utilisateurs SET nom=?, email=?, role=?, initiales=? WHERE id=?',
-        [nouveauNom, nouvelEmail, nouveauRole, nouvellesInitiales, userId]);
+      run('UPDATE utilisateurs SET nom=?, email=?, role=?, initiales=?, droits_expert=? WHERE id=?',
+        [nouveauNom, nouvelEmail, nouveauRole, nouvellesInitiales, nouveauxDroits, userId]);
     }
 
     const updated = queryOne('SELECT * FROM utilisateurs WHERE id = ?', [userId]);
@@ -119,7 +132,7 @@ router.put('/:id', authentifier, requireRole('expert'), async (req, res) => {
 });
 
 // DELETE /api/utilisateurs/:id — désactiver un utilisateur (expert seulement)
-router.delete('/:id', authentifier, requireRole('expert'), (req, res) => {
+router.delete('/:id', authentifier, gestionDesComptes, (req, res) => {
   try {
     const userId = parseInt(req.params.id);
     if (userId === req.userId) {

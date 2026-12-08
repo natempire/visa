@@ -46,6 +46,7 @@ function creerStructureDossier(dossierId) {
       'documents_generes',
       'prise_de_connaissance',
       'bouclage',
+      'attestation',
       'diligences/Organisation_comptable',
       'diligences/Pages_informations',
       'diligences/Capitaux_propres',

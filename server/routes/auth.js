@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { queryOne } = require('../db');
+const { roleEffectif } = require('../roles');
 
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -102,6 +103,7 @@ function formatUser(u) {
     nom: u.nom,
     email: u.email,
     role: u.role,
+    droitsExpert: u.role === 'senior' && Number(u.droits_expert) === 1,
     initiales: u.initiales,
     actif: u.actif === 1 || u.actif === true,
     dateCreation: u.date_creation,
@@ -119,12 +121,13 @@ function authentifier(req, res, next) {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     const userId = Number(decoded.id);
-    const utilisateur = queryOne('SELECT role, actif FROM utilisateurs WHERE id = ?', [userId]);
+    const utilisateur = queryOne('SELECT role, actif, droits_expert FROM utilisateurs WHERE id = ?', [userId]);
     if (!utilisateur || !utilisateur.actif) {
       return res.status(401).json({ erreur: 'Compte désactivé ou introuvable' });
     }
     req.userId = userId;
-    req.userRole = utilisateur.role;
+    req.userRole = roleEffectif(utilisateur);
+    req.userRoleCompte = utilisateur.role;
     next();
   } catch {
     res.status(401).json({ erreur: 'Token invalide ou expiré' });

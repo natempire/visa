@@ -11,20 +11,21 @@ export default function UtilisateursPage() {
   const [showChangePwd, setShowChangePwd] = useState(false);
   const [erreur, setErreur] = useState('');
   const [succes, setSucces] = useState('');
-  const [form, setForm] = useState({ nom: '', email: '', motDePasse: '', role: 'assistant' });
+  const [form, setForm] = useState({ nom: '', email: '', motDePasse: '', role: 'assistant', droitsExpert: false });
 
-  const isExpert = ROLES_NIVEAU[utilisateurConnecte?.role] >= ROLES_NIVEAU.expert;
-  const isAdmin = utilisateurConnecte?.role === 'admin';
+  // Gérer les comptes dépend du rôle de la fiche, pas des droits d'expert accordés à un senior.
+  const isExpert = ROLES_NIVEAU[utilisateurConnecte?.roleCompte] >= ROLES_NIVEAU.expert;
+  const isAdmin = utilisateurConnecte?.roleCompte === 'admin';
 
   const ouvrirCreation = () => {
-    setForm({ nom: '', email: '', motDePasse: '', role: 'assistant' });
+    setForm({ nom: '', email: '', motDePasse: '', role: 'assistant', droitsExpert: false });
     setEditUser(null);
     setErreur('');
     setShowModal(true);
   };
 
   const ouvrirEdition = (user) => {
-    setForm({ nom: user.nom, email: user.email, motDePasse: '', role: user.role });
+    setForm({ nom: user.nom, email: user.email, motDePasse: '', role: user.role, droitsExpert: !!user.droitsExpert });
     setEditUser(user);
     setErreur('');
     setShowModal(true);
@@ -34,7 +35,7 @@ export default function UtilisateursPage() {
     setErreur('');
     try {
       if (editUser) {
-        const data = { nom: form.nom, email: form.email, role: form.role };
+        const data = { nom: form.nom, email: form.email, role: form.role, droitsExpert: form.role === 'senior' && form.droitsExpert };
         if (form.motDePasse) data.motDePasse = form.motDePasse;
         await modifierUtilisateur(editUser.id, data);
         setSucces('Utilisateur modifié avec succès');
@@ -64,6 +65,7 @@ export default function UtilisateursPage() {
     admin: ['Tout ce que fait un Expert-Comptable', 'Déverrouiller une note PDC', 'Créer d\'autres administrateurs'],
     expert: ['Tous les dossiers', 'Toutes les étapes', 'Bouclage & Attestation', 'Gérer les utilisateurs'],
     senior: ['Créer des dossiers', 'Toutes étapes sauf Bouclage', 'Assigner les cycles'],
+    seniorDroitsExpert: ['Tous les dossiers', 'Toutes les étapes', 'Bouclage & Attestation', 'Assigner les cycles'],
     assistant: ['Prise de connaissance', 'Demande documents', 'Diligences assignées'],
   };
 
@@ -102,8 +104,9 @@ export default function UtilisateursPage() {
               <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--navy)' }}>{utilisateurConnecte?.nom}</div>
               <div style={{ fontSize: 13, color: '#64748b' }}>{utilisateurConnecte?.email}</div>
               <span className="badge" style={{ background: 'var(--navy-pale)', color: 'var(--navy)', marginTop: 6 }}>
-                {ROLES[utilisateurConnecte?.role]?.label}
+                {ROLES[utilisateurConnecte?.roleCompte]?.label}
               </span>
+              {utilisateurConnecte?.droitsExpert && <BadgeDroitsExpert />}
             </div>
           </div>
         </div>
@@ -137,10 +140,11 @@ export default function UtilisateursPage() {
                     <span className="badge" style={{ background: 'var(--navy-pale)', color: 'var(--navy)' }}>
                       {ROLES[u.role]?.label}
                     </span>
+                    {u.droitsExpert && <BadgeDroitsExpert />}
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      {(permsParRole[u.role] || []).map(p => (
+                      {(permsParRole[u.droitsExpert ? 'seniorDroitsExpert' : u.role] || []).map(p => (
                         <span key={p} style={{ fontSize: 11, padding: '2px 8px', background: '#f1f3f8', borderRadius: 10, color: '#475569' }}>{p}</span>
                       ))}
                     </div>
@@ -194,6 +198,20 @@ export default function UtilisateursPage() {
                   {isAdmin && <option value="admin">Administrateur</option>}
                 </select>
               </div>
+              {form.role === 'senior' && (
+                <div className="form-group">
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={!!form.droitsExpert} style={{ marginTop: 3 }}
+                      onChange={e => setForm(f => ({ ...f, droitsExpert: e.target.checked }))} />
+                    <span>
+                      Droits d'expert-comptable sur les dossiers
+                      <span style={{ display: 'block', fontSize: 11.5, color: '#94a3b8' }}>
+                        Voit tous les dossiers, fait le bouclage et l'attestation, génère tous les documents. Garde son rôle de collaborateur senior et ne gère pas les comptes.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
               <div className="form-group">
                 <label className="form-label">{editUser ? 'Nouveau mot de passe (laisser vide pour ne pas changer)' : 'Mot de passe *'}</label>
                 <div style={{ position: 'relative' }}>
@@ -217,6 +235,14 @@ export default function UtilisateursPage() {
       {/* Modal changement mot de passe */}
       {showChangePwd && <ModalChangerMdp onClose={() => setShowChangePwd(false)} />}
     </div>
+  );
+}
+
+function BadgeDroitsExpert() {
+  return (
+    <span className="badge" style={{ background: '#fff7e6', color: '#92400e', marginLeft: 6 }} title="Collaborateur senior avec les droits d'expert-comptable sur les dossiers">
+      Droits expert
+    </span>
   );
 }
 

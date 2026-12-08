@@ -49,9 +49,15 @@ function migrateSchema() {
       changed = true;
     }
   });
+  // Droits d'expert-comptable accordés à un collaborateur senior précis (son rôle reste senior).
+  const colonnesUtilisateurs = query(`PRAGMA table_info(utilisateurs)`).map(c => c.name);
+  if (!colonnesUtilisateurs.includes('droits_expert')) {
+    db.run(`ALTER TABLE utilisateurs ADD COLUMN droits_expert INTEGER NOT NULL DEFAULT 0`);
+    changed = true;
+  }
   if (changed) {
     saveDb();
-    console.log('Migration dossiers : colonnes historique/documentsGeneres/notePDC/documentsRequisPersonnalises ajoutées.');
+    console.log('Migration : nouvelles colonnes ajoutées.');
   }
 }
 
