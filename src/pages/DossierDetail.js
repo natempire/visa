@@ -309,6 +309,12 @@ function EtapeGenerique({ etape, dossier, statut, peutFaire, onUpdate, utilisate
               value={etapeData.listeDocuments !== undefined ? etapeData.listeDocuments : (dossier.listeDocuments || '')}
               onChange={e => onUpdate({ listeDocuments: e.target.value })} disabled={!peutFaire} />
           </div>
+          <div style={{ marginTop: 12 }}>
+            <DocumentsManager dossier={dossier} contexte="lettre_de_mission" titre="Lettre de mission (signée, version envoyée…)" />
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <DocumentsManager dossier={dossier} contexte="liste_documents" titre="Liste des documents (fichier transmis au client)" />
+          </div>
         </div>
       )}
       {etape.cle === 'bouclage' && (

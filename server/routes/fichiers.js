@@ -44,6 +44,8 @@ function creerStructureDossier(dossierId) {
     const base = path.join(MISSIONS_DIR, nomDossierServeur(dossier));
     const dossiers = [
       'documents_generes',
+      'lettre_de_mission',
+      'liste_documents',
       'prise_de_connaissance',
       'bouclage',
       'attestation',
