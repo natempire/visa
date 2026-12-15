@@ -140,7 +140,9 @@ export default function DossierDetail({ dossierId, setPage }) {
                       }}>
                         <div className="etape-header">
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span className={`etape-label ${peutFaire ? 'active' : 'disabled'}`}>{etape.label}</span>
+                            {/* La lettre de mission reste ouverte à l'assistant pour déposer les fichiers
+                                (zones d'upload), même si ses champs sont réservés au senior. */}
+                            <span className={`etape-label ${peutFaire || etape.cle === 'lettre_de_mission' ? 'active' : 'disabled'}`}>{etape.label}</span>
                             {!peutFaire && (
                               <span style={{ fontSize: 10, color: '#c9a84c', background: '#fff7e6', padding: '2px 6px', borderRadius: 10 }}>
                                 {ROLES[etape.roleMin]?.label}
@@ -309,6 +311,11 @@ function EtapeGenerique({ etape, dossier, statut, peutFaire, onUpdate, utilisate
               value={etapeData.listeDocuments !== undefined ? etapeData.listeDocuments : (dossier.listeDocuments || '')}
               onChange={e => onUpdate({ listeDocuments: e.target.value })} disabled={!peutFaire} />
           </div>
+          {!peutFaire && (
+            <div style={{ marginTop: 12, padding: 10, background: '#e8f0fa', borderRadius: 8, fontSize: 12.5, color: 'var(--navy)' }}>
+              Vous pouvez déposer la lettre de mission et la liste des documents ci-dessous. Les autres champs sont réservés au senior.
+            </div>
+          )}
           <div style={{ marginTop: 12 }}>
             <DocumentsManager dossier={dossier} contexte="lettre_de_mission" titre="Lettre de mission (signée, version envoyée…)" />
           </div>
